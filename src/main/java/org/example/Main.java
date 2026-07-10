@@ -163,6 +163,76 @@ class PaymentGatewayProxy extends PaymentGateway{
         return realGateway.confirmPayment(request);
     }
 }
-public class Main {
+enum GatewayType{
+    PAYTM,
+    RAZORPAY
+}
+class GatewayFactory{
+    private static final GatewayFactory instance=new GatewayFactory();
+    private GatewayFactory(){}
+    public static GatewayFactory getInstance(){
+        return instance;
+    }
+    public PaymentGateway getGateway(GatewayType type){
+        if(type==GatewayType.PAYTM){
+            PaymentGateway paymentGateway=new PaytmGateway();
+            return new PaymentGatewayProxy(paymentGateway,3);
+        }
+        else{
+            PaymentGateway paymentGateway=new RazorpayGateway();
+            return new PaymentGatewayProxy(paymentGateway,1);
+        }
+    }
+}
+class PaymentService {
+    private static final PaymentService instance=new PaymentService();
+    private PaymentGateway gateway;
+    private PaymentService(){
+        this.gateway=null;
+    }
+    public static PaymentService getInstance(){
+        return instance;
+    }
+    public void setGateway(PaymentGateway g){
+        this.gateway=g;
+    }
+    public boolean processPayment(PaymentRequest request){
+        if (gateway == null) {
+            System.out.println("[PaymentService] No payment gateway selected.");
+            return false;
+        }
+        return gateway.processPayment(request);
+    }
+    }
 
+    class PaymentController{
+    private static final PaymentController instance=new PaymentController();
+    private PaymentController(){}
+        public static PaymentController getInstance(){
+        return instance;
+        }
+        public boolean handlePayment(GatewayType type,PaymentRequest req){
+        PaymentGateway paymentGateway=GatewayFactory.getInstance().getGateway(type);
+        PaymentService.getInstance().setGateway(paymentGateway);
+        return PaymentService.getInstance().processPayment(req);
+        }
+    }
+public class Main {
+    public static void main(String[] args) {
+        PaymentRequest req1 = new PaymentRequest("Aditya", "Shubham", 1000.0, "INR");
+
+        System.out.println("Processing via Paytm");
+        System.out.println("------------------------------");
+        boolean res1 = PaymentController.getInstance().handlePayment(GatewayType.PAYTM, req1);
+        System.out.println("Result: " + (res1 ? "SUCCESS" : "FAIL"));
+        System.out.println("------------------------------\n");
+
+        PaymentRequest req2 = new PaymentRequest("Shubham", "Aditya", 500.0, "USD");
+
+        System.out.println("Processing via Razorpay");
+        System.out.println("------------------------------");
+        boolean res2 = PaymentController.getInstance().handlePayment(GatewayType.RAZORPAY, req2);
+        System.out.println("Result: " + (res2 ? "SUCCESS" : "FAIL"));
+        System.out.println("------------------------------");
+    }
 }
